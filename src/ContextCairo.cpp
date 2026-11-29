@@ -640,10 +640,17 @@ CairoContextFactory::createImage(const unsigned char * _data, unsigned int _widt
 
 // Cairo's RGB24 is a padded 32-bit word per pixel; ImageData's 3 channels are not.
 std::unique_ptr<ImageData>
-CairoSurface::readPixels() {
+CairoSurface::readPixels() { return readPixelsScaled(headroom); }
+
+std::unique_ptr<ImageData>
+CairoSurface::readStoredPixels() { return readPixelsScaled(1.0f); }
+
+// Float pixels with the colour channels multiplied by `scale` (the headroom
+// for the numbers that were drawn, 1 for the stored ones); bytes as they are.
+std::unique_ptr<ImageData>
+CairoSurface::readPixelsScaled(float scale) {
   if (isFloat()) {
-    // Cairo's float pixels are premultiplied r, g, b, a: RGB order. The
-    // colour channels are multiplied back to the numbers that were drawn.
+    // Cairo's float pixels are premultiplied r, g, b, a: RGB order.
     unsigned int w = getActualWidth(), h = getActualHeight();
     auto r = std::make_unique<ImageData>(w, h, 4, PixelType::FLOAT32);
     r->setFormat(ChannelOrder::RGB, true);
@@ -654,9 +661,9 @@ CairoSurface::readPixels() {
 	const float * in = (const float *)(src + y * stride);
 	float * out = r->getFloatData() + size_t(y) * w * 4;
 	for (unsigned int x = 0; x < w; x++) {
-	  out[4 * x + 0] = in[4 * x + 0] * headroom;
-	  out[4 * x + 1] = in[4 * x + 1] * headroom;
-	  out[4 * x + 2] = in[4 * x + 2] * headroom;
+	  out[4 * x + 0] = in[4 * x + 0] * scale;
+	  out[4 * x + 1] = in[4 * x + 1] * scale;
+	  out[4 * x + 2] = in[4 * x + 2] * scale;
 	  out[4 * x + 3] = in[4 * x + 3];
 	}
       }

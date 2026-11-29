@@ -47,6 +47,17 @@ static std::vector<float> toNativeFloatPixels(const ImageData & image) {
   return out;
 }
 
+// The largest straight colour component of premultiplied RGBA floats.
+static float maxStraight(const std::vector<float> & px) {
+  float m = 0.0f;
+  for (size_t i = 0; i + 3 < px.size(); i += 4) {
+    float a = px[i + 3];
+    if (!(a > 0.0f)) continue;
+    for (int c = 0; c < 3; c++) m = std::max(m, px[i + c] / a);
+  }
+  return m;
+}
+
 // The same image as bytes, clamped to [0, 1], for a byte surface.
 static ImageData toByteImage(const ImageData & image) {
   ImageData out(image.getWidth(), image.getHeight(), image.getNumChannels() == 1 ? 1 : 4);
@@ -110,6 +121,7 @@ Quartz2DSurface::Quartz2DSurface(const std::shared_ptr<Quartz2DCache> & _cache, 
   bitmapData = new unsigned char[bitmapByteCount];
   if (isFloat()) {
     auto pixels = toNativeFloatPixels(image);
+    notePeak(maxStraight(pixels));
     memcpy(bitmapData, pixels.data(), bitmapByteCount);
     createFloatContext();
   } else {
@@ -161,6 +173,10 @@ Quartz2DSurface::sendPath(const Path2D & path, float scale) {
 void
 Quartz2DSurface::renderPath(RenderMode mode, const TransformationMatrix & transformation, const Path2D & path, const Style & style, float lineWidth, Operator op, float display_scale, float globalAlpha, float shadowBlur, float shadowOffsetX, float shadowOffsetY, const Color & shadowColor, const Path2D & clipPath, const LineStyle & lineStyle) {
   initializeContext();
+  if (isFloat()) {
+    notePeak(style);
+    notePeak(shadowColor);
+  }
 
   bool has_shadow = shadowBlur > 0.0f || shadowOffsetX != 0.0f || shadowOffsetY != 0.0f;
   if (has_shadow || !clipPath.empty()) {
@@ -276,6 +292,7 @@ Quartz2DSurface::renderPath(RenderMode mode, const TransformationMatrix & transf
 void
 Quartz2DSurface::resize(float _logical_width, float _logical_height, unsigned int _actual_width, unsigned int _actual_height, unsigned int _num_channels) {
   Surface::resize(_logical_width, _logical_height, _actual_width, _actual_height, _num_channels);
+  peak = 1.0f;  // the pixels are cleared
   
   if (gc) {
 #ifdef MEMDEBUG
@@ -312,6 +329,8 @@ Quartz2DSurface::drawImage(const ImageData & input, const Point & p, double w, d
   CGColorSpaceRef colorspace;
   if (isFloat()) {
     native_float = toNativeFloatPixels(input);
+    notePeak(maxStraight(native_float));
+    notePeak(shadowColor);
     bytes_per_row = 16 * size_t(input.getWidth());
     bitsPerComponent = 32;
     bitsPerPixel = 128;

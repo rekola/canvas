@@ -52,10 +52,17 @@ namespace canvas {
     // Float surfaces only: stored colour * headroom = drawn colour. 1 for
     // byte surfaces.
     float getHeadroom() const { return headroom; }
+    // Scale and peak are the headroom: stored * headroom is the true light,
+    // and no colour drawn is larger than it (it only grows to hold one).
+    float getScale() const override { return headroom; }
+    float getPeak() const override { return headroom; }
     
   protected:
     size_t getMemoryStride() const override { return surface ? cairo_image_surface_get_stride(surface) : 0; }
     std::unique_ptr<ImageData> readPixels() override;
+    std::unique_ptr<ImageData> readStoredPixels() override;
+
+    std::unique_ptr<ImageData> readPixelsScaled(float scale);
 
     void flush();
     void markDirty();
