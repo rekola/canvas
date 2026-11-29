@@ -174,6 +174,10 @@ namespace canvas {
     
     void renderText(RenderMode mode, const Font & font, const Style & style, TextBaseline textBaseline, TextAlign textAlign, const std::string & text, const Point & p, float lineWidth, Operator op, float display_scale, float globalAlpha, float shadowBlur, float shadowOffsetX, float shadowOffsetY, const Color & shadowColor, const Path2D & clipPath) override {
       initializeContext();
+      if (isFloat()) {
+	notePeak(style);
+	notePeak(shadowColor);
+      }
       bool has_shadow = shadowBlur > 0.0f || shadowOffsetX != 0.0f || shadowOffsetY != 0.0f;
       if (has_shadow || !clipPath.empty()) {
         CGContextSaveGState(gc);
@@ -398,8 +402,22 @@ namespace canvas {
     }
 
     std::unique_ptr<Image> createImage(float display_scale) override;
-    
+
+    // The context stores the true values (extended linear space), so the
+    // scale is 1. The peak is an upper bound tracked from the colours,
+    // gradient stops, shadow colours and float images the surface is given
+    // (the largest straight component, at least 1); a result of blending
+    // never exceeds the largest input. NOT RUN: Quartz is built in CI only.
+    float getPeak() const override { return peak; }
+
   private:
+    void notePeak(float m) { if (m > peak) peak = m; }
+    void notePeak(const Color & c) { notePeak(std::max(c.red, std::max(c.green, c.blue))); }
+    void notePeak(const Style & style) {
+      notePeak(style.color);
+      for (auto & stop : style.getColors()) notePeak(stop.second);
+    }
+    float peak = 1.0f;
     std::shared_ptr<Quartz2DCache> cache;
     CGContextRef gc = 0;
     unsigned char * bitmapData = 0;

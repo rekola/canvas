@@ -62,7 +62,11 @@ without a backend. Add a pixel test with every behaviour change.
   power-of-two headroom; keep every colour going into Cairo on a float
   surface divided by `headroom` (`setSolidSource`, gradient stops,
   `ensureHeadroom()`), and use `CAIRO_FILTER_GOOD` there (BEST is lossy).
-  8-bit output must stay byte-identical. Float tests: `tests/float_tests.cpp`.
+  8-bit output must stay byte-identical. `Surface::getScale()`/`getPeak()`
+  say what the stored pixels are worth (Cairo: both the headroom; Quartz: scale 1,
+  peak tracked from the inputs, never run) and `getStoredImageData()` reads
+  them unscaled; a new backend that clamps colours gives the same two. Float
+  tests: `tests/float_tests.cpp`.
 - **Input colour space.** `Context::setInputColorSpace(LINEAR_REC2020)` is
   opt-in; the default draws colours as given and 8-bit output stays
   byte-identical. With it an 8-bit surface maps every colour it is given

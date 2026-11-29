@@ -149,6 +149,18 @@ Tested with Cairo 1.18.0 (pixman 0.42.2):
   power of two is exact in float, so the values are bit-identical. Read-back
   multiplies it back. `CairoSurface::getHeadroom()` tells it; code that reads
   `lockMemory()` or `getCairoSurface()` sees the stored values.
+* **Scale and peak** (`Surface::getScale()`, `getPeak()`, on every backend):
+  stored colour channels times the scale is the true linear light, and the peak
+  is an upper bound on any true colour component the surface holds (at least 1;
+  byte surfaces give 1 and 1). On Cairo both are the headroom. On Quartz 2D the
+  scale is 1 (the context stores the true values) and the peak is tracked from
+  the colours, gradient stops, shadow colours and float images it was given;
+  that code has never been run, only compiled in CI. `getStoredImageData()` is
+  `getImageData()` without the multiplication, for a client that applies the
+  scale inside a loop of its own and so makes no extra pass over the picture.
+  Source-over and copy are the only operators, and source-over cannot make
+  light brighter than the brightest colour given, so the peak stays a bound
+  (`tests/float_tests.cpp`).
 * Cairo's solid colours are 16-bit, so a float surface paints solids through a
   1x1 float image instead (exact). **Gradient stops are 16-bit** in pixman:
   stops and interpolation carry about `headroom / 65535` of absolute error,

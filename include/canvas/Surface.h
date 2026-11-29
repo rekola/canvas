@@ -121,6 +121,21 @@ namespace canvas {
     // result (Cairo bytes: BGR premultiplied; Cairo and Quartz floats: RGB
     // premultiplied, the numbers that were drawn).
     std::unique_ptr<ImageData> getImageData() { return readPixels(); }
+
+    // What a float surface's pixels are worth, for a client that wants the
+    // picture without a pass over it to rescale it. true linear light =
+    // stored colour channels * getScale() (alpha is never scaled), and
+    // getPeak() is an upper bound on any true colour component the surface
+    // can hold (at least 1, even when nothing bright was drawn). Byte
+    // surfaces give 1 and 1. Cairo stores pixels divided by a power of two,
+    // so both are its headroom; Quartz 2D stores the true values (scale 1)
+    // and tracks the peak from the colours and images it is given.
+    virtual float getScale() const { return 1.0f; }
+    virtual float getPeak() const { return 1.0f; }
+    // getImageData() with the colour channels as stored: multiply them by
+    // getScale() for the true values. The same as getImageData() where the
+    // scale is 1.
+    std::unique_ptr<ImageData> getStoredImageData() { return readStoredPixels(); }
     
   protected:
     // What lockMemory() points at: the bytes between the starts of two
@@ -144,6 +159,9 @@ namespace canvas {
       releaseMemory();
       return r;
     }
+
+    // readPixels() without the scale applied (see getStoredImageData()).
+    virtual std::unique_ptr<ImageData> readStoredPixels() { return readPixels(); }
 
     virtual void * lockMemory(bool write_access = false) = 0;
     virtual void releaseMemory() = 0;

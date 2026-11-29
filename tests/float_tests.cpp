@@ -19,6 +19,7 @@ namespace canvas {
 #include <canvas/Context.h>
 #endif
 
+#include <algorithm>
 #include <cmath>
 #include <cstdio>
 
@@ -362,6 +363,44 @@ int main() {
     ctx.fillStyle = Color(0.5f, 0.5f, 0.5f, 1.0f);
     ctx.fillRect(0, 0, 6, 6);
     CHECK(fpx(ctx, 1, 1).r == 0.5f);
+  }
+  {  // Scale and peak: stored pixels * scale are the true light, and the peak
+     // bounds every colour component the surface holds.
+    TestContext bytes(PixelSize{ 4, 4 }, 4, 1.0f, PixelType::UINT8);
+    CHECK(bytes.getDefaultSurface().getScale() == 1.0f && bytes.getDefaultSurface().getPeak() == 1.0f);
+    auto ctx = make(4, 4);
+    CHECK(ctx.getDefaultSurface().getScale() > 0.0f && ctx.getDefaultSurface().getPeak() >= 1.0f);
+    ctx.fillStyle = Color(100.0f, 3.0f, 0.25f, 1.0f);
+    ctx.fillRect(0, 0, 2, 4);
+    Surface & surface = ctx.getDefaultSurface();
+    CHECK(surface.getPeak() >= 100.0f);
+    auto stored = surface.getStoredImageData();
+    F true_px = fpx(ctx, 1, 1);
+    const float * sp = stored->getFloatData() + (size_t(1) * stored->getWidth() + 1) * 4;
+    CHECK(true_px.r == 100.0f && sp[0] * surface.getScale() == true_px.r);
+    CHECK(sp[1] * surface.getScale() == true_px.g && sp[2] * surface.getScale() == true_px.b && sp[3] == true_px.a);
+    // A colour above the peak raises it, and earlier pixels keep their light.
+    ctx.fillStyle = Color(5000.0f, 0.0f, 0.0f, 1.0f);
+    ctx.fillRect(2, 0, 2, 4);
+    CHECK(surface.getPeak() >= 5000.0f);
+    CHECK(fpx(ctx, 1, 1).r == 100.0f && fpx(ctx, 3, 1).r == 5000.0f);
+  }
+  {  // Source-over cannot make light brighter than the brightest colour given,
+     // so the peak (the headroom on Cairo) stays a bound whatever is layered.
+    auto ctx = make(4, 4);
+    const float inputs[3][4] = { { 8.0f, 3.0f, 0.5f, 1.0f }, { 2.0f, 10.0f, 0.5f, 0.5f }, { 7.0f, 7.0f, 7.0f, 0.3f } };
+    for (auto & c : inputs) {
+      ctx.fillStyle = Color(c[0], c[1], c[2], c[3]);
+      ctx.fillRect(0, 0, 4, 4);
+    }
+    auto d = ctx.getDefaultSurface().getImageData();
+    float largest = 0.0f;
+    for (size_t i = 0; i < size_t(d->getWidth()) * d->getHeight(); i++) {
+      const float * p = d->getFloatData() + 4 * i;
+      if (p[3] > 0.0f) for (int c = 0; c < 3; c++) largest = std::max(largest, p[c] / p[3]);
+    }
+    CHECK(largest <= 10.0f * 1.0001f);
+    CHECK(largest <= ctx.getDefaultSurface().getPeak());
   }
   {  // Through the factory and context; the channel count is checked.
     TestFactory factory(1.0f, nullptr);
