@@ -20,6 +20,7 @@ namespace Gdiplus
 
 #include <vector>
 #include <cstring>
+#include <mutex>
 
 #pragma comment (lib, "gdiplus.lib")
 
@@ -176,12 +177,12 @@ namespace canvas {
     }
 
     static void initialize() {
-      if (!is_initialized) {
-	// Initialize GDI+
+      // Contexts may be made on several threads: start GDI+ once.
+      std::call_once(init_flag, [] {
 	Gdiplus::GdiplusStartupInput gdiplusStartupInput;
 	Gdiplus::GdiplusStartup(&m_gdiplusToken, &gdiplusStartupInput, NULL);
 	is_initialized = true;
-      }
+      });
     }
 
     std::unique_ptr<Surface> createSurface(const ImageData & image) override {
@@ -199,6 +200,7 @@ namespace canvas {
 
   private:   
     GDIPlusSurface default_surface;
+    static std::once_flag init_flag;
     static bool is_initialized;
     static ULONG_PTR m_gdiplusToken;
   };

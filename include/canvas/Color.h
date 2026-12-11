@@ -20,7 +20,7 @@ namespace canvas {
   // colours are linear Rec.2020 (ColorSpace.h), when they are mapped to sRGB.
   class Color {
   public:
-    static Color BLACK, WHITE, RED;
+    static const Color BLACK, WHITE, RED;
     
   Color() : red(0.0f), green(0.0f), blue(0.0f), alpha(1.0f) { }
     Color(const std::string & s)
