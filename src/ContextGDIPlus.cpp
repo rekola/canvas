@@ -4,6 +4,7 @@
 #include <cassert>
 #include <cstdlib>
 
+std::once_flag canvas::ContextGDIPlus::init_flag;
 bool canvas::ContextGDIPlus::is_initialized = false;
 ULONG_PTR canvas::ContextGDIPlus::m_gdiplusToken;
 
